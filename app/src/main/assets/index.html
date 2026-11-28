@@ -62,6 +62,7 @@ async function send() {
   try {
     const res = await fetch('https://api.deepseek.com/chat/completions', {
       method: 'POST',
+      mode: 'cors',  // 👈 加上这一行
       headers: { 
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + apiKey
