@@ -48,13 +48,24 @@ async function send() {
 
   if(window.AndroidBridge) AndroidBridge.vibrate();
 
+  // 检查本地有没有存过 Key，没有就弹窗让你输入
+  let apiKey = localStorage.getItem('deepseek_key');
+  if (!apiKey) {
+    apiKey = prompt("请输入你的 DeepSeek API Key (sk-...):");
+    if (apiKey) {
+      localStorage.setItem('deepseek_key', apiKey);
+    } else {
+      return; // 如果你没填，就不发送了
+    }
+  }
+
   try {
     const res = await fetch('https://api.deepseek.com/chat/completions', {
       method: 'POST',
       headers: { 
-  'Content-Type': 'application/json',
-  'Authorization': 'Bearer sk-你的真实Key'
-},
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + apiKey
+      },
       body: JSON.stringify({
         model: 'deepseek-chat',
         messages: [{role: 'system', content: '你是一只叫大肥鱼的胖鲸鱼，软萌贪吃。'}, ...hist.slice(-10)],
