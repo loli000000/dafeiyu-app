@@ -136,4 +136,77 @@
   }
 
   // 4. 发送消息
-  fu
+  function send() {
+    var text = msgInput.value.trim();
+    if(!text) return;
+
+    var apiKey = keyInput.value.trim();
+    if(!apiKey) {
+      alert("请先在上面填 Key 并保存！");
+      return;
+    }
+
+    msgInput.value = '';
+    
+    // 记录用户消息
+    hist.push({role: 'user', content: text});
+    if(hist.length > 40) hist = hist.slice(-30); // 限制本地存储长度，防止卡顿
+    localStorage.setItem('chat_hist', JSON.stringify(hist));
+    render();
+
+    if(window.AndroidBridge) { AndroidBridge.vibrate(); }
+
+    var loadingDiv = document.createElement('div');
+    loadingDiv.className = 'msg fish';
+    loadingDiv.innerText = '...';
+    chatEl.appendChild(loadingDiv);
+    chatEl.scrollTop = chatEl.scrollHeight;
+
+    // 拼接上下文，取最近10条（加上这次的共计）
+    var messagesToSend = [{role: 'system', content: '你是一只叫大肥鱼的胖鲸鱼，软萌贪吃。'}];
+    var recentHist = hist.slice(-10);
+    for(var i=0; i<recentHist.length; i++) {
+        messagesToSend.push(recentHist[i]);
+    }
+
+    fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + apiKey
+      },
+      body: JSON.stringify({
+        model: 'deepseek-chat',
+        messages: messagesToSend
+      })
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      chatEl.removeChild(loadingDiv);
+      if(data.choices && data.choices[0]) {
+        var reply = data.choices[0].message.content;
+        hist.push({role: 'assistant', content: reply});
+        localStorage.setItem('chat_hist', JSON.stringify(hist));
+        render();
+      } else {
+        var errMsg = "接口报错: " + JSON.stringify(data);
+        var div = document.createElement('div');
+        div.className = 'msg fish';
+        div.innerText = errMsg;
+        chatEl.appendChild(div);
+      }
+    })
+    .catch(function(err) {
+      chatEl.removeChild(loadingDiv);
+      var div = document.createElement('div');
+      div.className = 'msg fish';
+      div.innerText = "网络连接失败：" + err.message;
+      chatEl.appendChild(div);
+    });
+  }
+
+  // 初始化渲染
+  render();
+</script>
+</body>
+</html>
