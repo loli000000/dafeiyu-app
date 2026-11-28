@@ -5,15 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>大肥鱼</title>
 <style>
-  body{margin:0;height:100dvh;display:flex;flex-direction:column;font-family:sans-serif;background:#eaf5ff;}
-  header{padding:10px;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,0.1);display:flex;flex-direction:column;gap:8px;}
-  .title{font-weight:bold;color:#1677ff;font-size:18px;display:flex;justify-content:space-between;align-items:center;}
-  .title button{padding:4px 8px;font-size:12px;background:#eef5ff;color:#1677ff;border:1px solid #cde3ff;border-radius:5px;}
+  body{margin:0;height:100vh;display:flex;flex-direction:column;font-family:sans-serif;background:#eaf5ff;}
+  header{padding:10px;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,0.1);}
   .key-box{display:flex;gap:5px;}
-  .key-box input{flex:1;padding:5px;border:1px solid #ccc;border-radius:5px;font-size:12px;}
-  .key-box button{padding:5px 10px;background:#52c41a;color:#fff;border:none;border-radius:5px;font-size:12px;}
+  .key-box input{flex:1;padding:8px;border:1px solid #ccc;border-radius:5px;font-size:14px;}
+  .key-box button{padding:8px 12px;background:#52c41a;color:#fff;border:none;border-radius:5px;}
   #chat{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:10px;}
-  .msg{max-width:80%;padding:10px;border-radius:10px;font-size:15px;}
+  .msg{max-width:80%;padding:10px;border-radius:10px;font-size:15px;word-break:break-all;}
   .me{align-self:flex-end;background:#1677ff;color:#fff;}
   .fish{align-self:flex-start;background:#fff;}
   footer{padding:10px;background:#fff;display:flex;gap:10px;}
@@ -23,127 +21,91 @@
 </head>
 <body>
 <header>
-  <div class="title">
-    <span>🐳 大肥鱼</span>
-    <div>
-      <button onclick="backup()">备份记忆</button>
-      <button onclick="restore()">恢复记忆</button>
-    </div>
-  </div>
   <div class="key-box">
-    <input type="password" id="apiKeyInput" placeholder="请粘贴真实的 sk- 开头的 Key">
+    <input type="password" id="apiKeyInput" placeholder="粘贴 sk- 开头的 API Key">
     <button onclick="saveKey()">保存Key</button>
   </div>
 </header>
-<div id="chat"></div>
+<div id="chat">
+  <div class="msg fish">我是大肥鱼，填好上面的 Key 就可以聊天啦！</div>
+</div>
 <footer>
   <input id="msg" type="text" placeholder="和大肥鱼说点什么...">
   <button onclick="send()">发送</button>
 </footer>
 
 <script>
-// 👇 防崩溃安全读取历史记录
-let hist = [];
-try {
-  let saved = localStorage.getItem('chat_hist');
-  if (saved) hist = JSON.parse(saved);
-  if (!Array.isArray(hist)) hist = [];
-} catch(e) {
-  hist = [];
-  localStorage.removeItem('chat_hist');
-}
-
-const chatEl = document.getElementById('chat');
-const keyInput = document.getElementById('apiKeyInput');
-keyInput.value = localStorage.getItem('deepseek_key') || '';
-
-function saveKey() {
-  localStorage.setItem('deepseek_key', keyInput.value.trim());
-  alert('API Key 已保存到手机本地！');
-}
-
-function backup() {
-  const data = {
-    chat_hist: localStorage.getItem('chat_hist'),
-    deepseek_key: localStorage.getItem('deepseek_key')
-  };
-  const text = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
-  navigator.clipboard.writeText(text).then(() => {
-    alert('记忆已成功复制到剪贴板！请粘贴到备忘录保存。');
-  }).catch(() => {
-    alert('复制失败，请手动截图保存。');
-  });
-}
-
-function restore() {
-  const text = prompt("请粘贴你之前备份的整段乱码文本：");
-  if(!text) return;
-  try {
-    const jsonStr = decodeURIComponent(escape(atob(text.trim())));
-    const data = JSON.parse(jsonStr);
-    if(data.chat_hist) localStorage.setItem('chat_hist', data.chat_hist);
-    if(data.deepseek_key) localStorage.setItem('deepseek_key', data.deepseek_key);
-    alert('记忆恢复成功！App 即将刷新。');
-    location.reload();
-  } catch(e) {
-    alert('恢复失败，备份文本不对哦。');
-  }
-}
-
-function render() {
-  chatEl.innerHTML = '';
-  if(hist.length === 0) chatEl.innerHTML = '<div class="msg fish">我是大肥鱼，填好上面的 Key 就可以聊天啦！</div>';
-  hist.forEach(m => {
-    chatEl.innerHTML += `<div class="msg ${m.role === 'user' ? 'me' : 'fish'}">${m.content}</div>`;
-  });
-  chatEl.scrollTop = chatEl.scrollHeight;
-}
-
-async function send() {
-  const input = document.getElementById('msg');
-  const text = input.value.trim();
-  if(!text) return;
+  var chatEl = document.getElementById('chat');
+  var keyInput = document.getElementById('apiKeyInput');
+  var msgInput = document.getElementById('msg');
   
-  const apiKey = keyInput.value.trim();
-  if(!apiKey || !apiKey.startsWith('sk-')) {
-    alert("请先在顶部输入你真实的 API Key 并点击保存！");
-    return;
+  // 读取之前存的Key
+  var savedKey = localStorage.getItem('deepseek_key');
+  if(savedKey) { keyInput.value = savedKey; }
+
+  function saveKey() {
+    localStorage.setItem('deepseek_key', keyInput.value.trim());
+    alert('Key 已保存！');
   }
 
-  input.value = '';
-  hist.push({role: 'user', content: text});
-  render();
+  function addMsg(text, type) {
+    var div = document.createElement('div');
+    div.className = 'msg ' + type;
+    div.innerText = text;
+    chatEl.appendChild(div);
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
 
-  if(window.AndroidBridge) AndroidBridge.vibrate();
+  function send() {
+    var text = msgInput.value.trim();
+    if(!text) return;
 
-  const loadingMsg = document.createElement('div');
-  loadingMsg.className = 'msg fish';
-  loadingMsg.textContent = '...';
-  chatEl.appendChild(loadingMsg);
-  chatEl.scrollTop = chatEl.scrollHeight;
+    var apiKey = keyInput.value.trim();
+    if(!apiKey) {
+      alert("请先在上面填 Key 并保存！");
+      return;
+    }
 
-  try {
-    const res = await fetch('https://api.deepseek.com/chat/completions', {
+    msgInput.value = '';
+    addMsg(text, 'me');
+    
+    if(window.AndroidBridge) { AndroidBridge.vibrate(); }
+
+    var loadingDiv = document.createElement('div');
+    loadingDiv.className = 'msg fish';
+    loadingDiv.innerText = '...';
+    chatEl.appendChild(loadingDiv);
+    chatEl.scrollTop = chatEl.scrollHeight;
+
+    // 发起网络请求
+    fetch('https://api.deepseek.com/chat/completions', {
       method: 'POST',
-      mode: 'cors',
       headers: { 
         'Content-Type': 'application/json',
         'Authorization': 'Bearer ' + apiKey
       },
       body: JSON.stringify({
         model: 'deepseek-chat',
-        messages: [{role: 'system', content: '你是一只叫大肥鱼的蓝色胖鲸鱼，软萌贪吃。'}, ...hist.slice(-10)],
-        temperature: 0.7
+        messages: [
+          {role: 'system', content: '你是一只叫大肥鱼的胖鲸鱼，软萌贪吃。'},
+          {role: 'user', content: text}
+        ]
       })
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      chatEl.removeChild(loadingDiv);
+      if(data.choices && data.choices[0]) {
+        addMsg(data.choices[0].message.content, 'fish');
+      } else {
+        addMsg("接口报错: " + JSON.stringify(data), 'fish');
+      }
+    })
+    .catch(function(err) {
+      chatEl.removeChild(loadingDiv);
+      addMsg("网络连接失败，请检查网络或Key：" + err.message, 'fish');
     });
-    
-    const data = await res.json();
-    
-    if(data.choices && data.choices[0]) {
-      hist.push({role: 'assistant', content: data.choices[0].message.content});
-      localStorage.setItem('chat_hist', JSON.stringify(hist.slice(-50)));
-    } else {
-      hist.push({role: 'assistant', content: '❌ 接口报错：' + JSON.stringify(data)});
-    }
-  } catch (e) {
-  
+  }
+</script>
+</body>
+</html>
