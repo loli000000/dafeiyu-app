@@ -6,7 +6,9 @@
 <title>大肥鱼</title>
 <style>
   body{margin:0;height:100vh;display:flex;flex-direction:column;font-family:sans-serif;background:#eaf5ff;}
-  header{padding:10px;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,0.1);}
+  header{padding:10px;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,0.1);display:flex;flex-direction:column;gap:8px;}
+  .title{display:flex;justify-content:space-between;font-weight:bold;color:#1677ff;}
+  .title button{padding:4px 8px;font-size:12px;background:#eef5ff;border:1px solid #cde3ff;border-radius:5px;}
   .key-box{display:flex;gap:5px;}
   .key-box input{flex:1;padding:8px;border:1px solid #ccc;border-radius:5px;font-size:14px;}
   .key-box button{padding:8px 12px;background:#52c41a;color:#fff;border:none;border-radius:5px;}
@@ -17,95 +19,121 @@
   footer{padding:10px;background:#fff;display:flex;gap:10px;}
   #msg{flex:1;padding:10px;border:1px solid #ccc;border-radius:20px;outline:none;}
   footer button{padding:0 20px;background:#1677ff;color:#fff;border:none;border-radius:20px;font-weight:bold;}
+  
+  /* 备份弹窗的样式 */
+  #backupModal{display:none;position:absolute;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:99;flex-direction:column;justify-content:center;align-items:center;padding:20px;}
+  #backupModal textarea{width:100%;height:200px;margin:10px 0;font-size:12px;padding:10px;}
+  #backupModal button{width:100%;padding:12px;margin:5px 0;border:none;border-radius:8px;font-size:16px;}
 </style>
 </head>
 <body>
 <header>
+  <div class="title">
+    <span>🐳 大肥鱼</span>
+    <div>
+      <button onclick="showBackup()">备份/恢复</button>
+    </div>
+  </div>
   <div class="key-box">
     <input type="password" id="apiKeyInput" placeholder="粘贴 sk- 开头的 API Key">
     <button onclick="saveKey()">保存Key</button>
   </div>
 </header>
-<div id="chat">
-  <div class="msg fish">我是大肥鱼，填好上面的 Key 就可以聊天啦！</div>
-</div>
+
+<div id="chat"></div>
+
 <footer>
   <input id="msg" type="text" placeholder="和大肥鱼说点什么...">
   <button onclick="send()">发送</button>
 </footer>
 
+<!-- 备份弹窗界面 -->
+<div id="backupModal">
+  <div style="background:#fff;padding:20px;border-radius:10px;width:90%;">
+    <h3 style="margin:0 0 10px 0;">记忆备份/恢复</h3>
+    <textarea id="backupText" placeholder="点击下方【生成备份】后复制这里的代码。或者粘贴之前备份的代码，然后点【恢复】"></textarea>
+    <button style="background:#1677ff;color:#fff;" onclick="doBackup()">生成备份 (复制文本)</button>
+    <button style="background:#52c41a;color:#fff;" onclick="doRestore()">恢复记忆 (粘贴后点此)</button>
+    <button style="background:#ccc;color:#333;" onclick="hideBackup()">关闭</button>
+  </div>
+</div>
+
 <script>
   var chatEl = document.getElementById('chat');
   var keyInput = document.getElementById('apiKeyInput');
   var msgInput = document.getElementById('msg');
+  var backupText = document.getElementById('backupText');
   
-  // 读取之前存的Key
+  // 1. 安全读取历史记录
+  var hist = [];
+  try {
+    var savedHist = localStorage.getItem('chat_hist');
+    if(savedHist) { hist = JSON.parse(savedHist); }
+    if(!Array.isArray(hist)) hist = [];
+  } catch(e) { hist = []; }
+
   var savedKey = localStorage.getItem('deepseek_key');
   if(savedKey) { keyInput.value = savedKey; }
+
+  // 2. 渲染界面
+  function render() {
+    chatEl.innerHTML = '';
+    if(hist.length === 0) {
+      chatEl.innerHTML = '<div class="msg fish">我是大肥鱼，填好上面的 Key 就可以聊天啦！</div>';
+    } else {
+      for(var i=0; i<hist.length; i++) {
+        var div = document.createElement('div');
+        div.className = 'msg ' + (hist[i].role === 'user' ? 'me' : 'fish');
+        div.innerText = hist[i].content;
+        chatEl.appendChild(div);
+      }
+    }
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
 
   function saveKey() {
     localStorage.setItem('deepseek_key', keyInput.value.trim());
     alert('Key 已保存！');
   }
 
-  function addMsg(text, type) {
-    var div = document.createElement('div');
-    div.className = 'msg ' + type;
-    div.innerText = text;
-    chatEl.appendChild(div);
-    chatEl.scrollTop = chatEl.scrollHeight;
-  }
+  // 3. 备份功能（简单粗暴）
+  function showBackup() { document.getElementById('backupModal').style.display = 'flex'; }
+  function hideBackup() { document.getElementById('backupModal').style.display = 'none'; }
 
-  function send() {
-    var text = msgInput.value.trim();
-    if(!text) return;
-
-    var apiKey = keyInput.value.trim();
-    if(!apiKey) {
-      alert("请先在上面填 Key 并保存！");
-      return;
+  function doBackup() {
+    try {
+      var data = {
+        hist: hist,
+        key: keyInput.value.trim()
+      };
+      backupText.value = JSON.stringify(data);
+      backupText.select(); // 自动全选方便复制
+      alert("备份代码已生成并全选，请点击手机键盘上的【复制】！");
+    } catch(e) {
+      alert("生成失败：" + e.message);
     }
-
-    msgInput.value = '';
-    addMsg(text, 'me');
-    
-    if(window.AndroidBridge) { AndroidBridge.vibrate(); }
-
-    var loadingDiv = document.createElement('div');
-    loadingDiv.className = 'msg fish';
-    loadingDiv.innerText = '...';
-    chatEl.appendChild(loadingDiv);
-    chatEl.scrollTop = chatEl.scrollHeight;
-
-    // 发起网络请求
-    fetch('https://api.deepseek.com/chat/completions', {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + apiKey
-      },
-      body: JSON.stringify({
-        model: 'deepseek-chat',
-        messages: [
-          {role: 'system', content: '你是一只叫大肥鱼的胖鲸鱼，软萌贪吃。'},
-          {role: 'user', content: text}
-        ]
-      })
-    })
-    .then(function(res) { return res.json(); })
-    .then(function(data) {
-      chatEl.removeChild(loadingDiv);
-      if(data.choices && data.choices[0]) {
-        addMsg(data.choices[0].message.content, 'fish');
-      } else {
-        addMsg("接口报错: " + JSON.stringify(data), 'fish');
-      }
-    })
-    .catch(function(err) {
-      chatEl.removeChild(loadingDiv);
-      addMsg("网络连接失败，请检查网络或Key：" + err.message, 'fish');
-    });
   }
-</script>
-</body>
-</html>
+
+  function doRestore() {
+    try {
+      var str = backupText.value.trim();
+      if(!str) { alert("请先粘贴备份代码！"); return; }
+      var data = JSON.parse(str);
+      if(data.hist) {
+        hist = data.hist;
+        localStorage.setItem('chat_hist', JSON.stringify(hist));
+      }
+      if(data.key) {
+        localStorage.setItem('deepseek_key', data.key);
+        keyInput.value = data.key;
+      }
+      render();
+      hideBackup();
+      alert("恢复成功！");
+    } catch(e) {
+      alert("恢复失败，代码格式不对！");
+    }
+  }
+
+  // 4. 发送消息
+  fu
