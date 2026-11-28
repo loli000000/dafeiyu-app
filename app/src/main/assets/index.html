@@ -42,10 +42,19 @@
 </footer>
 
 <script>
-let hist = JSON.parse(localStorage.getItem('chat_hist') || '[]');
+// 👇 防崩溃安全读取历史记录
+let hist = [];
+try {
+  let saved = localStorage.getItem('chat_hist');
+  if (saved) hist = JSON.parse(saved);
+  if (!Array.isArray(hist)) hist = [];
+} catch(e) {
+  hist = [];
+  localStorage.removeItem('chat_hist');
+}
+
 const chatEl = document.getElementById('chat');
 const keyInput = document.getElementById('apiKeyInput');
-
 keyInput.value = localStorage.getItem('deepseek_key') || '';
 
 function saveKey() {
@@ -53,16 +62,14 @@ function saveKey() {
   alert('API Key 已保存到手机本地！');
 }
 
-// --- 记忆备份功能 ---
 function backup() {
   const data = {
     chat_hist: localStorage.getItem('chat_hist'),
     deepseek_key: localStorage.getItem('deepseek_key')
   };
-  // 把数据变成一个可以复制的长文本
   const text = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
   navigator.clipboard.writeText(text).then(() => {
-    alert('记忆已成功复制到剪贴板！请粘贴到备忘录或微信里保存。');
+    alert('记忆已成功复制到剪贴板！请粘贴到备忘录保存。');
   }).catch(() => {
     alert('复制失败，请手动截图保存。');
   });
@@ -82,7 +89,6 @@ function restore() {
     alert('恢复失败，备份文本不对哦。');
   }
 }
-// ------------------
 
 function render() {
   chatEl.innerHTML = '';
@@ -126,7 +132,7 @@ async function send() {
       },
       body: JSON.stringify({
         model: 'deepseek-chat',
-        messages: [{role: 'system', content: '你是一只叫大肥鱼的蓝色胖鲸鱼，软萌贪吃。你由 DeepSeek 提供大脑支持。如果有人问你是不是 DeepSeek，你要承认，但继续保持大肥鱼的口吻。'hist.slice(-10)],
+        messages: [{role: 'system', content: '你是一只叫大肥鱼的蓝色胖鲸鱼，软萌贪吃。'}, ...hist.slice(-10)],
         temperature: 0.7
       })
     });
@@ -140,8 +146,4 @@ async function send() {
       hist.push({role: 'assistant', content: '❌ 接口报错：' + JSON.stringify(data)});
     }
   } catch (e) {
-    hist.push({role: 'assistant', content: '❌ 网络连接失败：' + e.message});
-  } finally {
-    render(); 
-  }
-}
+  
