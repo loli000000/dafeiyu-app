@@ -24,6 +24,7 @@ public class MainActivity extends AppCompatActivity {
         s.setDomStorageEnabled(true);
         s.setAllowUniversalAccessFromFileURLs(true);
         s.setAllowFileAccessFromFileURLs(true);
+        s.setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW); // 👈 加上这一行
 
         webView.setWebViewClient(new WebViewClient());
         webView.addJavascriptInterface(new Object() {
